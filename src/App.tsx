@@ -18,7 +18,7 @@ function authError(error: string): string {
     case "USERNAME_TOO_LONG": return "That username is too long.";
     case "USERNAME_HAS_INVALID_CHARACTERS": return "Use letters, numbers and supported username characters only.";
     case "USERNAME_HAS_SURROUNDING_WHITESPACE": return "Your username can't begin or end with spaces.";
-    case "USER_NOT_FOUND": return "We couldn't find an account with that username.";
+    case "USER_NOT_FOUND":
     case "INVALID_CREDENTIALS": return "The username or password is incorrect.";
     case "PASSWORD_TOO_SHORT": return "Use a longer password. It must contain at least 10 characters.";
     case "PASSWORD_TOO_LONG": return "That password is too long.";
