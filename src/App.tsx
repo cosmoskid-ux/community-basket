@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth, useMutation } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 
 type View = "welcome" | "auth" | "dashboard" | "account";
 type AuthMode = "signUp" | "signIn";
+type Category = "Produce" | "Dairy & eggs" | "Pantry" | "Household" | "Other";
+const categories: Category[] = ["Produce", "Dairy & eggs", "Pantry", "Household", "Other"];
+const categoryEmoji: Record<string, string> = { Produce: "🥬", "Dairy & eggs": "🥚", Pantry: "🛍️", Household: "🧼", Other: "🧺" };
 
 export default function App() {
   const [view, setView] = useState<View>("welcome");
@@ -14,9 +17,29 @@ export default function App() {
   const [role, setRole] = useState("customer");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showListingForm, setShowListingForm] = useState(false);
+  const [productTitle, setProductTitle] = useState("");
+  const [productDescription, setProductDescription] = useState("");
+  const [productPrice, setProductPrice] = useState("");
+  const [productCategory, setProductCategory] = useState<Category>("Produce");
+  const [productPhoto, setProductPhoto] = useState<File | null>(null);
+  const [search, setSearch] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All");
   const { signIn, signOut } = useAuthActions();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const submitRoleRequest = useMutation(api.marketplace.requestRole);
+  const products = useQuery(api.marketplace.listProducts, isAuthenticated ? {} : "skip");
+  const account = useQuery(api.marketplace.currentAccount, isAuthenticated ? {} : "skip");
+  const createProduct = useMutation(api.marketplace.createProduct);
+  const generateUploadUrl = useMutation(api.marketplace.generateProductUploadUrl);
+  const deleteProduct = useMutation(api.marketplace.deleteProduct);
+  const visibleProducts = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return (products ?? []).filter((product: any) => {
+      const textMatches = !term || product.title.toLowerCase().includes(term) || product.description.toLowerCase().includes(term) || product.category.toLowerCase().includes(term);
+      return textMatches && (activeCategory === "All" || product.category === activeCategory);
+    });
+  }, [products, search, activeCategory]);
 
   const openAuth = (mode: AuthMode) => {
     setAuthMode(mode);
@@ -43,6 +66,33 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function submitProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      let imageStorageId: string | undefined;
+      if (productPhoto) {
+        const uploadUrl = await generateUploadUrl({});
+        const upload = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": productPhoto.type }, body: productPhoto });
+        if (!upload.ok) throw new Error("The photo upload failed. Please try again.");
+        const result = await upload.json();
+        imageStorageId = result.storageId;
+      }
+      await createProduct({ title: productTitle.trim(), description: productDescription.trim(), priceKsh: Number(productPrice), category: productCategory, ...(imageStorageId ? { imageStorageId: imageStorageId as any } : {}) });
+      setProductTitle(""); setProductDescription(""); setProductPrice(""); setProductCategory("Produce"); setProductPhoto(null); setShowListingForm(false);
+      setMessage("Your product is now listed.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "We couldn't publish that listing.");
+    } finally { setBusy(false); }
+  }
+
+  async function removeProduct(productId: any) {
+    if (!window.confirm("Remove this product listing?")) return;
+    try { await deleteProduct({ productId }); setMessage("Your listing has been removed."); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "We couldn't remove that listing."); }
   }
 
   async function logOut() {
