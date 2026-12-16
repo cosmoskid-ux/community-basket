@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth } from "convex/react";
+import { useConvexAuth, useMutation } from "convex/react";
+import { api } from "../convex/_generated/api";
 
 type View = "welcome" | "auth" | "dashboard" | "account";
 type AuthMode = "signUp" | "signIn";
@@ -14,6 +15,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const { signIn, signOut } = useAuthActions();
   const { isAuthenticated, isLoading } = useConvexAuth();
+  const submitRoleRequest = useMutation(api.marketplace.requestRole);
 
   const openAuth = (mode: AuthMode) => {
     setAuthMode(mode);
@@ -30,6 +32,9 @@ export default function App() {
     if (authMode === "signUp") formData.set("name", fullName);
     try {
       await signIn("password", formData);
+      if (authMode === "signUp" && role !== "customer") {
+        await submitRoleRequest({ requestedRole: role as "seller" | "delivery_partner" });
+      }
       setMessage(authMode === "signUp" ? "Your account has been created." : "Welcome back.");
       setView("dashboard");
     } catch (error) {
