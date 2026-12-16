@@ -21,6 +21,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Run username authentication tests
+        run: npm run test:once
       - name: Deploy and generate Convex development backend
         run: npx convex dev --once
         env:
