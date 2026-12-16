@@ -4,6 +4,17 @@ import { v } from "convex/values";
 
 export default defineSchema({
   ...authTables,
+  // Preserve compatibility with existing user documents that already contain createdAt.
+  users: defineTable({
+    email: v.optional(v.string()),
+    emailVerificationTime: v.optional(v.float64()),
+    image: v.optional(v.string()),
+    isAnonymous: v.optional(v.boolean()),
+    name: v.optional(v.string()),
+    phone: v.optional(v.string()),
+    phoneVerificationTime: v.optional(v.float64()),
+    createdAt: v.optional(v.number())
+  }),
   roleRequests: defineTable({
     userId: v.string(),
     requestedRole: v.union(v.literal("seller"), v.literal("delivery_partner")),
