@@ -6,7 +6,7 @@ import usernameTest from "@convex-dev/auth/components/username/test";
 import { api } from "./_generated/api";
 import schema from "./schema";
 
-const modules = import.meta.glob("./**/!(*.*.*)*.*s");
+const modules = import.meta.glob("./**/*.ts");
 
 function createAuthTest() {
   const t = convexTest(schema, modules);
