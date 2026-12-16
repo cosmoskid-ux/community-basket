@@ -21,6 +21,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Check dependency advisories
+        run: npm audit --audit-level=high
       - name: Deploy and generate Convex development backend
         run: npx convex dev --once
         env:
@@ -35,3 +37,7 @@ jobs:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
       - name: TypeScript and Vite build
         run: npm run build
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Test signup and login in a real browser
+        run: npm run test:e2e
