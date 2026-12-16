@@ -40,25 +40,35 @@ The candidate is not approved for production until all of these are proven:
 
 All work remains on `feature/username-recovery-auth`. The `main` branch, GitHub Pages deployment, and all Passogram projects remain untouched. No production secrets are requested or changed as part of this investigation.
 
-
 ## Findings from the Custom JWT review
 
 ### Confirmed by current Convex documentation
 
-- Custom JWT providers are a documented Convex feature. Convex accepts RS256 or ES256 and validates the configured issuer and (when configured) audience against the JWT. RS256 requires RSA keys of at least 2048 bits.
+- Custom JWT providers are a documented Convex feature. Convex accepts RS256 or ES256 and validates the configured issuer and (when configured) audience against the JWT.
 - Convex supports a JWKS URL or an embedded data URI for the public key set.
-- The Convex client supports a custom token-fetching function through `setAuth`; the application must supply a way to obtain an initial JWT and refresh it before expiry.
-- Convex's default runtime exposes Web Crypto APIs. Actions can use the default runtime or opt into Node.js for libraries that require Node APIs.
+- Custom JWTs require `kid`, `alg`, and `typ` headers and `sub`, `iss`, and `exp` claims. Convex clients also expect `iat` to support token refresh.
+- The Convex client `setAuth(fetchToken)` calls the supplied token-fetching function again when the current token expires or is rejected. This is a client hook, not a refresh-token service: the application must securely implement token issuance, refresh, rotation, and revocation.
+- Convex's default runtime is V8/Workers-like, supports WebAssembly, and supports many browser-compatible npm libraries. Node-only libraries can be isolated in Node.js actions, which must call database queries/mutations through Convex function calls.
+- Convex server environment variables can hold secrets and are not frontend bundle variables.
 - Convex Auth's documented SPA token storage defaults to browser `localStorage`; its SSR flow can keep refresh tokens in HttpOnly cookies, but that SSR cookie pattern does not directly fit our GitHub Pages static SPA.
+
+### Argon2id library investigation
+
+- The `argon2id` npm package by OpenPGP.js provides a browser/Node implementation using WebAssembly, with a small published bundle and automatic SIMD fallback.
+- This is a promising compatibility candidate because Convex's default runtime supports WebAssembly and browser-compatible npm packages.
+- Documentation and package metadata do not prove that the package bundles and executes correctly inside Convex's deployed runtime, that its memory/time parameters fit Convex limits, or that the chosen parameters are appropriate for production.
+- The package's published npm version is old enough that maintenance and dependency review are required before adoption. Do not treat it as approved merely because it exists or works in a browser.
+- A proof-of-concept must run hash and verify operations inside an actual Convex development deployment, measure resource use, test malformed inputs, and confirm salts are generated with a cryptographically secure random source. No password hashes or test credentials should be committed.
 
 ### Important limitations still to prove
 
 - Custom JWT validation does not itself provide password authentication, refresh-token rotation, logout, recovery-code verification, or session revocation.
-- A GitHub Pages SPA cannot issue an HttpOnly cookie for its own origin through the separate Convex deployment. Storing a refresh token in browser JavaScript storage exposes it to any successful same-origin XSS; this risk must be explicitly assessed and mitigated.
+- A GitHub Pages SPA cannot issue an HttpOnly cookie for its own origin through the separate Convex deployment. Storing a refresh token in browser JavaScript storage exposes it to any successful same-origin XSS; this risk must be explicitly assessed and mitigated. Moving the token from localStorage to another JavaScript-readable browser store does not remove that fundamental risk.
 - Every protected Convex query and mutation must enforce active-session state. Merely checking that a JWT is cryptographically valid is insufficient for immediate revocation.
 - Password hashing must use a maintained Argon2id implementation that is actually supported by the deployed Convex runtime. Web Crypto availability alone does not prove Argon2id support.
 - A JWKS key-rotation and signing-key custody plan is required before production.
+- The exact custom JWT refresh flow must be exercised end-to-end in the React app; the `setAuth` callback alone does not define how a refresh token is stored or rotated.
 
 ### Current decision
 
-The Custom JWT path is technically plausible, but it is not yet approved as the implementation. The next proof-of-concept must demonstrate supported password hashing, safe token issuance/refresh, one-time recovery in a transaction, and session revocation without calling Convex Auth internal APIs. If those requirements cannot be met cleanly, stop and choose a supported auth provider or revise the recovery experience rather than weaken security.
+The Custom JWT path is technically plausible, but it is not yet approved as the implementation. The Argon2id WASM package is only a candidate, not a vetted dependency. The next proof-of-concept should first test this package in an isolated Convex development action and test JWT signing/verification and client refresh separately. Do not combine password verification and state-changing database work across multiple action transactions without designing for races. Before any real user account flow is implemented, settle the browser refresh-token storage risk and prove that session revocation is checked by every protected function. If those requirements cannot be met cleanly, stop and choose a supported auth provider or revise the recovery experience rather than weaken security.
