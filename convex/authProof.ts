@@ -32,6 +32,10 @@ export const run = action({
     const passed =
       validPasswordAccepted && wrongPasswordRejected && argon2idFormatConfirmed;
 
+    if (!passed) {
+      throw new Error("Argon2id proof failed one or more verification checks.");
+    }
+
     return {
       passed,
       validPasswordAccepted,
