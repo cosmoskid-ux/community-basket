@@ -25,6 +25,8 @@ jobs:
         run: npx convex dev --once
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      - name: Export Convex issuer for component tests
+        run: echo "CONVEX_CLOUD_URL=$(grep '^VITE_CONVEX_URL=' .env.local | cut -d '=' -f2-)" >> "$GITHUB_ENV"
       - name: Run username authentication tests
         run: npm run test:once
       - name: Execute isolated Argon2id proof inside Convex
