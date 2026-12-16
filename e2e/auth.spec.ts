@@ -8,7 +8,7 @@ test("signup, password visibility, session persistence, logout and login", async
   const pageErrors: string[] = [];
   page.on("pageerror", error => pageErrors.push(error.message));
 
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.getByRole("heading", { name: /Your neighbourhood/i })).toBeVisible();
 
   await page.getByRole("button", { name: /Create account/ }).first().click();
