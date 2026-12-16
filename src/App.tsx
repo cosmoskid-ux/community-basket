@@ -10,6 +10,33 @@ type Category = "Produce" | "Dairy & eggs" | "Pantry" | "Household" | "Other";
 const categories: Category[] = ["Produce", "Dairy & eggs", "Pantry", "Household", "Other"];
 const categoryEmoji: Record<string, string> = { Produce: "🥬", "Dairy & eggs": "🥚", Pantry: "🛍️", Household: "🧼", Other: "🧺" };
 
+async function optimiseProductImage(file: File): Promise<Blob> {
+  if (!("createImageBitmap" in window)) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDimension = 1920;
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      bitmap.close();
+      return file;
+    }
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    const optimised = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", 0.82)
+    );
+    return optimised && optimised.size < file.size ? optimised : file;
+  } catch {
+    return file;
+  }
+}
+
 export default function App() {
   const [view, setView] = useState<View>("welcome");
   const viewStack = useRef<View[]>([]);
@@ -105,8 +132,9 @@ export default function App() {
     try {
       let imageStorageId: string | undefined;
       if (productPhoto) {
+        const optimisedPhoto = await optimiseProductImage(productPhoto);
         const uploadUrl = await generateUploadUrl({});
-        const upload = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": productPhoto.type }, body: productPhoto });
+        const upload = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": optimisedPhoto.type || productPhoto.type }, body: optimisedPhoto });
         if (!upload.ok) throw new Error("The photo upload failed. Please try again.");
         const result = await upload.json();
         imageStorageId = result.storageId;
