@@ -30,6 +30,31 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Ensure Convex Auth signing keys
+        shell: bash
+        run: |
+          set +x
+          if npx convex env list | grep -q '^JWT_PRIVATE_KEY'; then
+            echo "Convex Auth signing keys already exist; keeping them unchanged."
+          else
+            node <<'NODE'
+          const { generateKeyPairSync, createPublicKey } = require("node:crypto");
+          const { writeFileSync } = require("node:fs");
+          const { privateKey, publicKey } = generateKeyPairSync("rsa", {
+            modulusLength: 2048,
+            publicKeyEncoding: { type: "spki", format: "pem" },
+            privateKeyEncoding: { type: "pkcs8", format: "pem" },
+          });
+          const jwk = createPublicKey(publicKey).export({ format: "jwk" });
+          writeFileSync("/tmp/convex-jwt-private.pem", privateKey);
+          writeFileSync("/tmp/convex-jwks.json", JSON.stringify({ keys: [{ use: "sig", ...jwk }] }));
+          NODE
+            npx convex env set JWT_PRIVATE_KEY "$(tr '\\n' ' ' < /tmp/convex-jwt-private.pem)"
+            npx convex env set JWKS "$(cat /tmp/convex-jwks.json)"
+            echo "Convex Auth signing keys created and saved."
+          fi
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
       - name: Deploy Convex functions
         shell: bash
         run: |
