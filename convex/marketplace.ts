@@ -23,8 +23,11 @@ export const requestRole = mutation({
     if (!identity) throw new Error("You must be signed in.");
     const existing = await ctx.db
       .query("roleRequests")
-      .withIndex("by_user_role", (q) =>
-        q.eq("userId", identity.subject).eq("requestedRole", args.requestedRole)
+      .filter((q) =>
+        q.and(
+          q.eq(q.field("userId"), identity.subject),
+          q.eq(q.field("requestedRole"), args.requestedRole)
+        )
       )
       .first();
     if (existing) return existing._id;
