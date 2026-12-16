@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "deploy:convex": "convex deploy"
+    "deploy:convex": "convex deploy",
+    "test:once": "vitest run"
   },
   "dependencies": {
     "@convex-dev/auth": "2.1.0",
@@ -17,11 +18,14 @@
     "libsodium-wrappers-sumo": "0.8.4"
   },
   "devDependencies": {
+    "@edge-runtime/vm": "5.0.0",
     "@types/node": "24.10.1",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",
+    "convex-test": "0.0.75",
     "typescript": "5.9.3",
-    "vite": "7.2.2"
+    "vite": "7.2.2",
+    "vitest": "5.1.2"
   }
 }
