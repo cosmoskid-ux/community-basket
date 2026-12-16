@@ -29,8 +29,6 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
-      - name: Generate Convex client types
-        run: npx convex codegen
       - name: Build React app
         run: npm run build
       - name: Configure Pages
