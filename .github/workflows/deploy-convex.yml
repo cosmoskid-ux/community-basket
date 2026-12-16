@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: convex-production
+  group: convex-backend
   cancel-in-progress: false
 
 jobs:
@@ -30,6 +30,12 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Deploy Convex functions
-        run: npx convex deploy --yes
+        shell: bash
+        run: |
+          case "$CONVEX_DEPLOY_KEY" in
+            dev:*) npx convex dev --once ;;
+            prod:*) npx convex deploy ;;
+            *) echo "CONVEX_DEPLOY_KEY must be a deployment-scoped dev or production deploy key."; exit 1 ;;
+          esac
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
