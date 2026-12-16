@@ -71,7 +71,8 @@ async function init() {
   const { data: { session } } = await supabase.auth.getSession();
   if (session?.user) await loadAccount(session.user);
   supabase.auth.onAuthStateChange((_event, sessionNow) => {
-    if (sessionNow?.user) loadAccount(sessionNow.user);
+    // Defer Supabase queries until the auth callback releases its internal lock.
+    if (sessionNow?.user) window.setTimeout(() => { void loadAccount(sessionNow.user); }, 0);
     else { currentUser = null; showView("welcome-view"); }
   });
 }
