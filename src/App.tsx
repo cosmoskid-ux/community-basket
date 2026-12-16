@@ -1,11 +1,33 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth, useMutation } from "convex/react";
+import {
+  useSignInWithUsernamePassword,
+  useSignUpWithUsernamePassword
+} from "@convex-dev/auth/methods/username-password/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 
-type View = "welcome" | "auth" | "dashboard" | "account";
+type View = "welcome" | "auth" | "forgot" | "dashboard" | "account";
 type AuthMode = "signUp" | "signIn";
+
+function authError(error: string): string {
+  switch (error) {
+    case "USERNAME_TAKEN": return "That username is already taken. Please choose another.";
+    case "USERNAME_TOO_SHORT": return "That username is too short.";
+    case "USERNAME_TOO_LONG": return "That username is too long.";
+    case "USERNAME_HAS_INVALID_CHARACTERS": return "Use letters, numbers and supported username characters only.";
+    case "USERNAME_HAS_SURROUNDING_WHITESPACE": return "Your username can't begin or end with spaces.";
+    case "USER_NOT_FOUND":
+    case "INVALID_CREDENTIALS": return "The username or password is incorrect.";
+    case "PASSWORD_TOO_SHORT": return "Use a longer password. It must contain at least 10 characters.";
+    case "PASSWORD_TOO_LONG": return "That password is too long.";
+    case "PASSWORD_HAS_SURROUNDING_WHITESPACE": return "Your password can't begin or end with spaces.";
+    case "PASSWORD_TOO_COMMON": return "Please choose a less common password.";
+    case "RATE_LIMITED": return "Too many attempts. Please wait a little and try again.";
+    default: return "We couldn't complete that request. Please try again.";
+  }
+}
 
 export default function App() {
   const [view, setView] = useState<View>("welcome");
@@ -14,12 +36,24 @@ export default function App() {
   const [role, setRole] = useState("customer");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const { signIn, signOut } = useAuthActions();
+  const [showPassword, setShowPassword] = useState(false);
+  const { signOut } = useAuthActions();
   const { isAuthenticated, isLoading } = useConvexAuth();
+  const { signUp, pending: signingUp } = useSignUpWithUsernamePassword(api.auth);
+  const { signIn, pending: signingIn } = useSignInWithUsernamePassword(api.auth);
+  const updateProfile = useMutation(api.marketplace.updateProfile);
   const submitRoleRequest = useMutation(api.marketplace.requestRole);
+  const account = useQuery(api.marketplace.currentAccount);
+
+  useEffect(() => {
+    if (isAuthenticated && (view === "welcome" || view === "auth" || view === "forgot")) {
+      setView("dashboard");
+    }
+  }, [isAuthenticated, view]);
 
   const openAuth = (mode: AuthMode) => {
     setAuthMode(mode);
+    setShowPassword(false);
     setMessage("");
     setView("auth");
   };
@@ -29,15 +63,37 @@ export default function App() {
     setBusy(true);
     setMessage("");
     const formData = new FormData(event.currentTarget);
-    formData.set("flow", authMode);
-    if (authMode === "signUp") formData.set("name", fullName);
+    const username = String(formData.get("username") ?? "").trim();
+    const password = String(formData.get("password") ?? "");
+
     try {
-      await signIn("password", formData);
-      if (authMode === "signUp" && role !== "customer") {
-        await submitRoleRequest({ requestedRole: role as "seller" | "delivery_partner" });
+      if (authMode === "signUp") {
+        const result = await signUp({ username, password });
+        if (result.status !== "complete") {
+          setMessage(authError(result.userError.error));
+          return;
+        }
+        try {
+          await updateProfile({ name: fullName.trim() });
+          if (role !== "customer") {
+            await submitRoleRequest({ requestedRole: role as "seller" | "delivery_partner" });
+          }
+        } catch {
+          setMessage("Your login was created, but we couldn't finish saving your profile. Please try again from your account.");
+          setView("dashboard");
+          return;
+        }
+        setMessage("Your account has been created. Welcome to Community Basket!");
+        setView("dashboard");
+      } else {
+        const result = await signIn({ username, password });
+        if (result.status !== "complete") {
+          setMessage(authError(result.userError.error));
+          return;
+        }
+        setMessage("Welcome back.");
+        setView("dashboard");
       }
-      setMessage(authMode === "signUp" ? "Your account has been created." : "Welcome back.");
-      setView("dashboard");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "We couldn't complete that request. Please try again.");
     } finally {
@@ -55,14 +111,12 @@ export default function App() {
     }
   }
 
-  if (isAuthenticated && (view === "welcome" || view === "auth")) {
-    setView("dashboard");
-  }
+  const pending = busy || signingUp || signingIn;
 
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/community-basket/" onClick={(event) => { event.preventDefault(); setView("welcome"); }} aria-label="Community Basket home">
+        <a className="brand" href="/community-basket/" onClick={(event) => { event.preventDefault(); setView(isAuthenticated ? "dashboard" : "welcome"); }} aria-label="Community Basket home">
           <span className="brand-mark" aria-hidden="true">🥬</span>
           <span>Community <b>Basket</b></span>
         </a>
@@ -101,16 +155,31 @@ export default function App() {
               <div className="auth-icon">🧺</div>
               <p className="eyebrow">WELCOME TO YOUR NEIGHBOURHOOD MARKET</p>
               <h2>{authMode === "signUp" ? "Create your account" : "Welcome back"}</h2>
-              <p className="auth-subtitle">{authMode === "signUp" ? "A few details and you're ready to explore local shops." : "Log in to continue shopping with your neighbourhood."}</p>
+              <p className="auth-subtitle">{authMode === "signUp" ? "Choose a username and password to get started." : "Log in with your Community Basket username and password."}</p>
               <form onSubmit={submitAuth}>
                 {authMode === "signUp" && <label>Your name<input name="name" autoComplete="name" placeholder="e.g. Alex Kamau" required value={fullName} onChange={(event) => setFullName(event.target.value)} /></label>}
-                <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label>
-                <label>Password<input name="password" type="password" autoComplete={authMode === "signUp" ? "new-password" : "current-password"} minLength={8} placeholder="At least 8 characters" required /></label>
+                <label>Username<input name="username" type="text" autoComplete="username" placeholder="Choose a username" minLength={3} maxLength={32} required /></label>
+                <label>Password<span className="password-field"><input name="password" type={showPassword ? "text" : "password"} autoComplete={authMode === "signUp" ? "new-password" : "current-password"} minLength={10} placeholder={authMode === "signUp" ? "At least 10 characters" : "Your password"} required /><button className="password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} title={showPassword ? "Hide password" : "Show password"}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{showPassword ? <><path d="M3 3l18 18" /><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" /><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5 0 8.5 4.5 9.5 7-.4 1-1.2 2.2-2.4 3.3" /><path d="M6.2 6.2C4.3 7.4 3 9.4 2.5 12c.8 2.1 4.2 7 9.5 7 1.2 0 2.3-.3 3.3-.8" /></> : <><path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" /><circle cx="12" cy="12" r="3" /></>}</svg></button></span></label>
                 {authMode === "signUp" && <label>I want to join as<select name="requestedRole" value={role} onChange={(event) => setRole(event.target.value)}><option value="customer">Customer</option><option value="seller">Seller — apply to open a shop</option><option value="delivery_partner">Delivery partner — apply to deliver</option></select></label>}
-                <button className="button button-primary full-width" type="submit" disabled={busy}>{busy ? "Please wait…" : authMode === "signUp" ? "Create account →" : "Log in →"}</button>
+                <button className="button button-primary full-width" type="submit" disabled={pending}>{pending ? "Please wait…" : authMode === "signUp" ? "Create account →" : "Log in →"}</button>
               </form>
+              <button className="forgot-link" onClick={() => { setMessage(""); setView("forgot"); }}>Forgot password?</button>
               <p className="auth-switch">{authMode === "signUp" ? "Already have an account?" : "New to Community Basket?"} <button onClick={() => openAuth(authMode === "signUp" ? "signIn" : "signUp")}>{authMode === "signUp" ? "Log in" : "Create account"}</button></p>
               <p className="form-message" role="status">{message}</p>
+            </div>
+          </section>
+        )}
+
+        {view === "forgot" && (
+          <section className="auth-view">
+            <div className="auth-card">
+              <button className="back-link" onClick={() => openAuth("signIn")}>← Back to log in</button>
+              <div className="auth-icon">🔐</div>
+              <p className="eyebrow">ACCOUNT RECOVERY</p>
+              <h2>Forgot your password?</h2>
+              <p className="auth-subtitle">Community Basket will use your one-time recovery code to verify that the account belongs to you, then let you choose a new password.</p>
+              <div className="account-status">The username-and-password foundation is being prepared. Recovery-code verification and password reset are not active yet, so we won't pretend this form can recover an account until the secure backend is finished and tested.</div>
+              <p className="muted">Never share a recovery code with another person or enter it on a page you don't trust.</p>
             </div>
           </section>
         )}
@@ -118,7 +187,7 @@ export default function App() {
         {view === "dashboard" && (
           <section className="dashboard">
             <div className="dashboard-heading">
-              <div><p className="eyebrow">YOUR LOCAL MARKETPLACE</p><h2>Good things grow<span className="green-period">.</span></h2><p className="muted">Fresh finds from the people around you.</p></div>
+              <div><p className="eyebrow">YOUR LOCAL MARKETPLACE</p><h2>Good things grow<span className="green-period">.</span></h2><p className="muted">{account?.name ? `Welcome, ${account.name}.` : "Fresh finds from the people around you."}</p></div>
               <button className="avatar-button" onClick={() => setView("account")} aria-label="Account">👤</button>
             </div>
             <div className="search-bar"><span aria-hidden="true">⌕</span><input id="product-search" placeholder="Search tomatoes, eggs, greens..." /><button type="button">Search</button></div>
@@ -143,9 +212,9 @@ export default function App() {
           <section className="account-panel">
             <div className="auth-card account-card">
               <button className="back-link" onClick={() => setView("dashboard")}>← Back to shops</button>
-              <div className="auth-icon">👤</div><p className="eyebrow">YOUR ACCOUNT</p><h2>Your Community Basket account</h2>
-              <p className="muted">Your sign-in is securely managed by Convex.</p>
-              <div className="account-status">Seller and delivery partner access requires verification.</div>
+              <div className="auth-icon">👤</div><p className="eyebrow">YOUR ACCOUNT</p><h2>{account?.name || "Your account"}</h2>
+              <p className="muted">Username: {account?.username || "Loading…"}</p>
+              <div className="account-status">Seller and delivery partner access requires verification. Recovery-code setup will be shown here when enabled.</div>
               <button className="button button-secondary full-width" onClick={logOut}>Log out</button>
             </div>
           </section>

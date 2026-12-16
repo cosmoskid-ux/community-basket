@@ -1,0 +1,48 @@
+name: Validate username authentication branch
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - feature/username-recovery-auth
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      # Keep the audit gate before backend deployment and all tests.
+      - name: Check dependency advisories
+        run: npm audit --audit-level=high
+      - name: Deploy and generate Convex development backend
+        run: npx convex dev --once
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      - name: Export development Convex URL
+        run: echo "VITE_CONVEX_URL=$(grep '^VITE_CONVEX_URL=' .env.local | cut -d '=' -f2-)" >> "$GITHUB_ENV"
+      - name: Test live username authentication flow
+        run: npm run test:auth
+      - name: Execute isolated Argon2id proof inside Convex
+        run: npx convex run authProof:run
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      - name: TypeScript and Vite build
+        run: npm run build
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Test signup and login in a real browser
+        run: npm run test:e2e

@@ -1,15 +1,16 @@
-import { Password } from "@convex-dev/auth/providers/Password";
-import { convexAuth } from "@convex-dev/auth/server";
+import { components, internal } from "./_generated/api";
+import { setupConvexAuth } from "@convex-dev/auth/server";
+import { setupUsernamePassword } from "@convex-dev/auth/methods/username-password/server";
 
-export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
-  providers: [
-    Password({
-      profile(params) {
-        return {
-          email: params.email as string,
-          name: params.name as string
-        };
-      }
-    })
-  ]
-});
+const auth = setupConvexAuth({ component: components.auth });
+
+export const { signOut, refreshSession, isAuthenticated } = auth;
+
+export const {
+  signUpWithUsernamePassword,
+  signInWithUsernamePassword,
+  changePassword
+} = setupUsernamePassword(auth, {
+  component: components.authPassword,
+  usernameComponent: components.authUsername
+}).attachUserCallbacks({ createUser: internal.users.createUser });
