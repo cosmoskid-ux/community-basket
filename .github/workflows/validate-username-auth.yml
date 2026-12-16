@@ -25,5 +25,9 @@ jobs:
         run: npx convex dev --once
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+      - name: Execute isolated Argon2id proof inside Convex
+        run: npx convex run authProof:run
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
       - name: TypeScript and Vite build
         run: npm run build
