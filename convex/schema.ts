@@ -20,5 +20,16 @@ export default defineSchema({
     requestedRole: v.union(v.literal("seller"), v.literal("delivery_partner")),
     status: v.literal("pending"),
     createdAt: v.number()
-  }).index("by_user_role", ["userId", "requestedRole"])
+  }).index("by_user_role", ["userId", "requestedRole"]),
+  products: defineTable({
+    sellerId: v.string(),
+    sellerName: v.string(),
+    title: v.string(),
+    description: v.string(),
+    priceKsh: v.number(),
+    category: v.string(),
+    imageStorageId: v.optional(v.id("_storage")),
+    createdAt: v.number(),
+    updatedAt: v.number()
+  }).index("by_created_at", ["createdAt"]).index("by_seller", ["sellerId"])
 });
