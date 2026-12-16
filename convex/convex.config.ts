@@ -1,6 +1,6 @@
 import { defineApp } from "convex/server";
-import auth from "@convex-dev/auth/convex.config.js";
 
+// Convex Auth v1 is configured through auth.ts and auth.config.ts,
+// not as a Convex component.
 const app = defineApp();
-app.use(auth);
 export default app;
