@@ -21,6 +21,7 @@ export default function App() {
   const [showListingForm, setShowListingForm] = useState(false);
   const [productTitle, setProductTitle] = useState("");
   const [productDescription, setProductDescription] = useState("");
+  const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
   const [productPrice, setProductPrice] = useState("");
   const [productCategory, setProductCategory] = useState<Category>("Produce");
   const [productPhoto, setProductPhoto] = useState<File | null>(null);
@@ -111,7 +112,7 @@ export default function App() {
         imageStorageId = result.storageId;
       }
       await createProduct({ title: productTitle.trim(), description: productDescription.trim(), priceKsh: Number(productPrice), category: productCategory, ...(imageStorageId ? { imageStorageId: imageStorageId as any } : {}) });
-      setProductTitle(""); setProductDescription(""); setProductPrice(""); setProductCategory("Produce"); setProductPhoto(null); setShowListingForm(false);
+      setProductTitle(""); setProductDescription(""); if (descriptionRef.current) descriptionRef.current.style.height = "78px"; setProductPrice(""); setProductCategory("Produce"); setProductPhoto(null); setShowListingForm(false);
       setMessage("Your product is now listed.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "We couldn't publish that listing.");
@@ -208,16 +209,16 @@ export default function App() {
                   <label>Price (KSh)<input type="number" inputMode="decimal" min="1" max="10000000" step="1" value={productPrice} onChange={(event) => setProductPrice(event.target.value)} placeholder="e.g. 120" required /></label>
                   <label>Category<select value={productCategory} onChange={(event) => setProductCategory(event.target.value as Category)}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
                 </div>
-                <label>Description <span className="optional-label">Optional</span><textarea value={productDescription} onChange={(event) => setProductDescription(event.target.value)} placeholder="Tell buyers a little about this product…" maxLength={500} rows={3} /></label>
+                <label>Description <span className="optional-label">Optional</span><textarea value={productDescription} ref={descriptionRef} onChange={(event) => { setProductDescription(event.target.value); event.target.style.height = "78px"; event.target.style.height = `${Math.min(event.target.scrollHeight, 240)}px`; }} placeholder="Tell buyers a little about this product…" maxLength={500} rows={1} /></label>
                 <div className="photo-field">
-                  <div className="photo-field-heading"><span>Product photo</span><span className="optional-label">Optional · JPG, PNG or WebP, up to 5 MB</span></div>
+                  <div className="photo-field-heading"><span>Product photo</span><span className="optional-label">Optional · JPG, PNG or WebP, up to 20 MB</span></div>
                   <label className={productPhoto ? "photo-preview has-photo" : "photo-preview"}>
                     {photoPreviewUrl ? <img src={photoPreviewUrl} alt="Selected product preview" /> : <span className="gallery-prompt"><span className="gallery-icon" aria-hidden="true">▧</span><b>Tap to upload image</b><small>Choose a photo from your gallery</small></span>}
                     <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProductPhoto(event.target.files?.[0] ?? null)} />
                   </label>
                   {productPhoto && <div className="photo-selected-row"><span>✓ {productPhoto.name}</span><button type="button" onClick={() => setProductPhoto(null)}>Remove photo</button></div>}
                 </div>
-                <button className="button button-primary full-width" type="submit" disabled={busy || (productPhoto !== null && (!productPhoto.type.startsWith("image/") || productPhoto.size > 5 * 1024 * 1024))}>{busy ? "Publishing…" : "Publish product →"}</button>
+                <button className="button button-primary full-width" type="submit" disabled={busy || (productPhoto !== null && (!productPhoto.type.startsWith("image/") || productPhoto.size > 20 * 1024 * 1024))}>{busy ? "Publishing…" : "Publish product →"}</button>
                 <p className="form-hint">Your listing will be visible to signed-in Community Basket members.</p>
               </form>
             )}
