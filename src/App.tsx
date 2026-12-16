@@ -33,6 +33,8 @@ export default function App() {
     window.history.pushState({ communityBasket: true }, "");
     setView(nextView);
   };
+  const { signIn, signOut } = useAuthActions();
+  const { isAuthenticated, isLoading } = useConvexAuth();
   useEffect(() => {
     const handlePopState = () => {
       if (showListingForm) {
@@ -53,9 +55,7 @@ export default function App() {
   }, [productPhoto]);
   useEffect(() => {
     if (isAuthenticated && (view === "welcome" || view === "auth")) navigate("dashboard");
-  }, [isAuthenticated]);
-  const { signIn, signOut } = useAuthActions();
-  const { isAuthenticated, isLoading } = useConvexAuth();
+  }, [isAuthenticated, view]);
   const submitRoleRequest = useMutation(api.marketplace.requestRole);
   const products = useQuery(api.marketplace.listProducts, isAuthenticated ? {} : "skip");
   const account = useQuery(api.marketplace.currentAccount, isAuthenticated ? {} : "skip");
@@ -127,7 +127,7 @@ export default function App() {
   async function logOut() {
     try {
       await signOut();
-      viewStack.current = []; navigate("welcome");
+      viewStack.current = []; setView("welcome"); window.history.replaceState({ communityBasket: true }, "");
       setMessage("You are logged out.");
     } catch {
       setMessage("We couldn't log you out. Please try again.");
@@ -137,7 +137,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/community-basket/" onClick={(event) => { event.preventDefault(); setView("welcome"); }} aria-label="Community Basket home">
+        <a className="brand" href="/community-basket/" onClick={(event) => { event.preventDefault(); navigate("welcome"); }} aria-label="Community Basket home">
           <span className="brand-mark" aria-hidden="true">🥬</span>
           <span>Community <b>Basket</b></span>
         </a>
@@ -172,7 +172,7 @@ export default function App() {
         {view === "auth" && (
           <section className="auth-view">
             <div className="auth-card">
-              <button className="back-link" onClick={() => setView("welcome")}>← Back to welcome</button>
+              <button className="back-link" onClick={() => navigate("welcome")}>← Back to welcome</button>
               <div className="auth-icon">🧺</div>
               <p className="eyebrow">WELCOME TO YOUR NEIGHBOURHOOD MARKET</p>
               <h2>{authMode === "signUp" ? "Create your account" : "Welcome back"}</h2>
@@ -224,7 +224,7 @@ export default function App() {
             <div className="quick-actions">
               <button className="quick-action active" onClick={() => { setSearch(""); setActiveCategory("All"); }}><span>⌕</span><b>Find products</b></button>
               <button className="quick-action" onClick={() => setShowListingForm(true)}><span>🧺</span><b>Sell a product</b></button>
-              <button className="quick-action" onClick={() => setView("account")}><span>👤</span><b>My account</b></button>
+              <button className="quick-action" onClick={() => navigate("account")}><span>👤</span><b>My account</b></button>
             </div>
             <div className="section-heading"><div><p className="eyebrow">AROUND YOUR AREA</p><h3>Community listings</h3></div><span className="listing-count">{products?.length ?? 0} products</span></div>
             <div className="category-filters">
