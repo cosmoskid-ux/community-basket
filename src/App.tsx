@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
@@ -12,6 +12,7 @@ const categoryEmoji: Record<string, string> = { Produce: "🥬", "Dairy & eggs":
 
 export default function App() {
   const [view, setView] = useState<View>("welcome");
+  const viewStack = useRef<View[]>([]);
   const [authMode, setAuthMode] = useState<AuthMode>("signUp");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState("customer");
@@ -23,8 +24,36 @@ export default function App() {
   const [productPrice, setProductPrice] = useState("");
   const [productCategory, setProductCategory] = useState<Category>("Produce");
   const [productPhoto, setProductPhoto] = useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
+  const navigate = (nextView: View) => {
+    if (nextView === view) return;
+    viewStack.current.push(view);
+    window.history.pushState({ communityBasket: true }, "");
+    setView(nextView);
+  };
+  useEffect(() => {
+    const handlePopState = () => {
+      if (showListingForm) {
+        setShowListingForm(false);
+        return;
+      }
+      const previous = viewStack.current.pop();
+      if (previous) setView(previous);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [showListingForm]);
+  useEffect(() => {
+    if (!productPhoto) { setPhotoPreviewUrl(""); return; }
+    const url = URL.createObjectURL(productPhoto);
+    setPhotoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [productPhoto]);
+  useEffect(() => {
+    if (isAuthenticated && (view === "welcome" || view === "auth")) navigate("dashboard");
+  }, [isAuthenticated]);
   const { signIn, signOut } = useAuthActions();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const submitRoleRequest = useMutation(api.marketplace.requestRole);
@@ -44,7 +73,7 @@ export default function App() {
   const openAuth = (mode: AuthMode) => {
     setAuthMode(mode);
     setMessage("");
-    setView("auth");
+    navigate("auth");
   };
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
@@ -60,7 +89,7 @@ export default function App() {
         await submitRoleRequest({ requestedRole: role as "seller" | "delivery_partner" });
       }
       setMessage(authMode === "signUp" ? "Your account has been created." : "Welcome back.");
-      setView("dashboard");
+      navigate("dashboard");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "We couldn't complete that request. Please try again.");
     } finally {
@@ -98,15 +127,11 @@ export default function App() {
   async function logOut() {
     try {
       await signOut();
-      setView("welcome");
+      viewStack.current = []; navigate("welcome");
       setMessage("You are logged out.");
     } catch {
       setMessage("We couldn't log you out. Please try again.");
     }
-  }
-
-  if (isAuthenticated && (view === "welcome" || view === "auth")) {
-    setView("dashboard");
   }
 
   return (
@@ -169,7 +194,7 @@ export default function App() {
           <section className="dashboard">
             <div className="dashboard-heading">
               <div><p className="eyebrow">YOUR LOCAL MARKETPLACE</p><h2>Good things grow<span className="green-period">.</span></h2><p className="muted">Fresh finds from the people around you.</p></div>
-              <button className="avatar-button" onClick={() => setView("account")} aria-label="Account">👤</button>
+              <button className="avatar-button" onClick={() => navigate("account")} aria-label="Account">👤</button>
             </div>
             <div className="market-tools">
               <div className="search-bar"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tomatoes, eggs, greens..." aria-label="Search products" /><button type="button" onClick={() => setActiveCategory("All")}>Search</button></div>
@@ -184,8 +209,14 @@ export default function App() {
                   <label>Category<select value={productCategory} onChange={(event) => setProductCategory(event.target.value as Category)}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
                 </div>
                 <label>Description <span className="optional-label">Optional</span><textarea value={productDescription} onChange={(event) => setProductDescription(event.target.value)} placeholder="Tell buyers a little about this product…" maxLength={500} rows={3} /></label>
-                <label className="photo-upload">Product photo <span className="optional-label">Optional · JPG, PNG or WebP, up to 5 MB</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProductPhoto(event.target.files?.[0] ?? null)} /></label>
-                {productPhoto && <p className="selected-photo">📷 {productPhoto.name}</p>}
+                <div className="photo-field">
+                  <div className="photo-field-heading"><span>Product photo</span><span className="optional-label">Optional · JPG, PNG or WebP, up to 5 MB</span></div>
+                  <label className={productPhoto ? "photo-preview has-photo" : "photo-preview"}>
+                    {photoPreviewUrl ? <img src={photoPreviewUrl} alt="Selected product preview" /> : <span className="gallery-prompt"><span className="gallery-icon" aria-hidden="true">▧</span><b>Tap to upload image</b><small>Choose a photo from your gallery</small></span>}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProductPhoto(event.target.files?.[0] ?? null)} />
+                  </label>
+                  {productPhoto && <div className="photo-selected-row"><span>✓ {productPhoto.name}</span><button type="button" onClick={() => setProductPhoto(null)}>Remove photo</button></div>}
+                </div>
                 <button className="button button-primary full-width" type="submit" disabled={busy || (productPhoto !== null && (!productPhoto.type.startsWith("image/") || productPhoto.size > 5 * 1024 * 1024))}>{busy ? "Publishing…" : "Publish product →"}</button>
                 <p className="form-hint">Your listing will be visible to signed-in Community Basket members.</p>
               </form>
@@ -230,7 +261,7 @@ export default function App() {
         {view === "account" && (
           <section className="account-panel">
             <div className="auth-card account-card">
-              <button className="back-link" onClick={() => setView("dashboard")}>← Back to shops</button>
+              <button className="back-link" onClick={() => navigate("dashboard")}>← Back to shops</button>
               <div className="auth-icon">👤</div><p className="eyebrow">YOUR ACCOUNT</p><h2>{account?.name || "Your Community Basket account"}</h2>
               <p className="muted">{account?.email || "Your sign-in is securely managed by Convex."}</p>
               <div className="account-status">Seller and delivery partner access requires verification.</div>
