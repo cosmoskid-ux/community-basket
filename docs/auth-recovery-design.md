@@ -72,3 +72,13 @@ All work remains on `feature/username-recovery-auth`. The `main` branch, GitHub 
 ### Current decision
 
 The Custom JWT path is technically plausible, but it is not yet approved as the implementation. The Argon2id WASM package is only a candidate, not a vetted dependency. The next proof-of-concept should first test this package in an isolated Convex development action and test JWT signing/verification and client refresh separately. Do not combine password verification and state-changing database work across multiple action transactions without designing for races. Before any real user account flow is implemented, settle the browser refresh-token storage risk and prove that session revocation is checked by every protected function. If those requirements cannot be met cleanly, stop and choose a supported auth provider or revise the recovery experience rather than weaken security.
+
+### Isolated Argon2id runtime proof — passed
+
+- Added `convex/authProof.ts`, a Node.js Convex action that creates an ephemeral random test password, hashes it using `libsodium-wrappers-sumo`'s Argon2id password-hashing API, confirms the generated hash uses the Argon2id format, accepts the correct password, and rejects an incorrect password.
+- The test does not create users, persist credentials, or return the password or hash.
+- The action fails the CI step if any verification check fails.
+- GitHub Actions run **49756617845** completed successfully: Convex development deployment, isolated Argon2id proof execution, and TypeScript/Vite build all passed.
+- This proves the selected libsodium Argon2id path executes successfully in a Convex Node.js action in the development deployment. It does not yet establish production-grade password parameters, account-level rate limiting, JWT issuance/refresh, secure browser session storage, or session revocation.
+- The older standalone `argon2id` package remains rejected as a dependency because its upstream repository's latest release is from 2023. The proof uses maintained libsodium wrappers instead.
+
