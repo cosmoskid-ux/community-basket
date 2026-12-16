@@ -1,4 +1,5 @@
 name: Deploy Convex backend
+# Trigger deployment from the repository default branch when this file changes.
 
 on:
   push:
