@@ -22,7 +22,7 @@ test("signup, password visibility, session persistence, logout and login", async
   await page.getByRole("button", { name: "Hide password" }).click();
   await expect(passwordInput).toHaveAttribute("type", "password");
   await passwordInput.fill(password);
-  await page.getByRole("button", { name: "Create account →" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
 
   await expect(page.getByRole("heading", { name: /Good things grow/ })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Welcome, Browser Test.")).toBeVisible();
@@ -40,7 +40,7 @@ test("signup, password visibility, session persistence, logout and login", async
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password").fill(`${password}wrong`);
-  await page.getByRole("button", { name: "Log in →" }).click();
+  await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.locator(".form-message")).toContainText("username or password is incorrect");
 
   await page.getByLabel("Password").fill(password);
