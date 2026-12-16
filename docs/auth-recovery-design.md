@@ -39,3 +39,26 @@ The candidate is not approved for production until all of these are proven:
 ## Rollout boundary
 
 All work remains on `feature/username-recovery-auth`. The `main` branch, GitHub Pages deployment, and all Passogram projects remain untouched. No production secrets are requested or changed as part of this investigation.
+
+
+## Findings from the Custom JWT review
+
+### Confirmed by current Convex documentation
+
+- Custom JWT providers are a documented Convex feature. Convex accepts RS256 or ES256 and validates the configured issuer and (when configured) audience against the JWT. RS256 requires RSA keys of at least 2048 bits.
+- Convex supports a JWKS URL or an embedded data URI for the public key set.
+- The Convex client supports a custom token-fetching function through `setAuth`; the application must supply a way to obtain an initial JWT and refresh it before expiry.
+- Convex's default runtime exposes Web Crypto APIs. Actions can use the default runtime or opt into Node.js for libraries that require Node APIs.
+- Convex Auth's documented SPA token storage defaults to browser `localStorage`; its SSR flow can keep refresh tokens in HttpOnly cookies, but that SSR cookie pattern does not directly fit our GitHub Pages static SPA.
+
+### Important limitations still to prove
+
+- Custom JWT validation does not itself provide password authentication, refresh-token rotation, logout, recovery-code verification, or session revocation.
+- A GitHub Pages SPA cannot issue an HttpOnly cookie for its own origin through the separate Convex deployment. Storing a refresh token in browser JavaScript storage exposes it to any successful same-origin XSS; this risk must be explicitly assessed and mitigated.
+- Every protected Convex query and mutation must enforce active-session state. Merely checking that a JWT is cryptographically valid is insufficient for immediate revocation.
+- Password hashing must use a maintained Argon2id implementation that is actually supported by the deployed Convex runtime. Web Crypto availability alone does not prove Argon2id support.
+- A JWKS key-rotation and signing-key custody plan is required before production.
+
+### Current decision
+
+The Custom JWT path is technically plausible, but it is not yet approved as the implementation. The next proof-of-concept must demonstrate supported password hashing, safe token issuance/refresh, one-time recovery in a transaction, and session revocation without calling Convex Auth internal APIs. If those requirements cannot be met cleanly, stop and choose a supported auth provider or revise the recovery experience rather than weaken security.
