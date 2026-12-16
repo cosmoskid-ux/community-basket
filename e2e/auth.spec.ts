@@ -16,7 +16,7 @@ test("signup, password visibility, session persistence, logout and login", async
 
   await page.getByLabel("Your name").fill("Browser Test");
   await page.getByLabel("Username").fill(username);
-  const passwordInput = page.getByLabel("Password");
+  const passwordInput = page.locator('input[name="password"]');
   await page.getByRole("button", { name: "Show password" }).click();
   await expect(passwordInput).toHaveAttribute("type", "text");
   await page.getByRole("button", { name: "Hide password" }).click();
@@ -39,11 +39,11 @@ test("signup, password visibility, session persistence, logout and login", async
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password").fill(`${password}wrong`);
+  await page.locator('input[name="password"]').fill(`${password}wrong`);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.locator(".form-message")).toContainText("username or password is incorrect");
 
-  await page.getByLabel("Password").fill(password);
+  await page.locator('input[name="password"]').fill(password);
   await page.getByRole("button", { name: "Log in →" }).click();
   await expect(page.getByRole("heading", { name: /Good things grow/ })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Welcome, Browser Test.")).toBeVisible();
