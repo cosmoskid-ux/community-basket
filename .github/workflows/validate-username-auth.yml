@@ -25,6 +25,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      # Keep the audit gate before backend deployment and all tests.
       - name: Check dependency advisories
         run: npm audit --audit-level=high
       - name: Deploy and generate Convex development backend
