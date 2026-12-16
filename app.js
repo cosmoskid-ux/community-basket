@@ -39,7 +39,25 @@ function setAuthMode(mode) {
 }
 async function loadAccount(user) {
   currentUser = user;
-  $("account-name").textContent = user.user_metadata?.full_name || "Your account";
+  // Create the user's public profile after a confirmed session exists.
+  const fullName = user.user_metadata?.full_name || "";
+  const { error: profileError } = await supabase.from("profiles").upsert(
+    { id: user.id, full_name: fullName },
+    { onConflict: "id", ignoreDuplicates: true }
+  );
+  if (profileError) {
+    $("form-message").textContent = "Your login worked, but your profile could not be prepared: " + profileError.message;
+  }
+  // A requested role is only an application, never an authorization grant.
+  const requestedRole = user.user_metadata?.requested_role;
+  if (requestedRole === "seller" || requestedRole === "delivery_partner") {
+    const { error: requestError } = await supabase.from("role_requests").upsert(
+      { user_id: user.id, requested_role: requestedRole, status: "pending" },
+      { onConflict: "user_id,requested_role", ignoreDuplicates: true }
+    );
+    if (requestError) $("form-message").textContent = "Your account is ready, but your role application needs attention: " + requestError.message;
+  }
+  $("account-name").textContent = fullName || "Your account";
   $("account-email").textContent = user.email || "";
   $("account-status").textContent = "Your account is securely managed by Supabase. Seller and delivery partner access requires verification.";
   showView("dashboard-view");
@@ -94,16 +112,9 @@ $("auth-form").addEventListener("submit", async (event) => {
       const requestedRole = String(form.get("role") || "customer");
       const { data, error } = await supabase.auth.signUp({
         email, password,
-        options: { data: { full_name: fullName } }
+        options: { data: { full_name: fullName, requested_role: requestedRole } }
       });
       if (error) throw error;
-      if (data.user && requestedRole !== "customer" && data.session) {
-        const { error: requestError } = await supabase.from("role_requests").insert({
-          user_id: data.user.id,
-          requested_role: requestedRole
-        });
-        if (requestError) throw requestError;
-      }
       message.textContent = data.session ? "Account created. Welcome to Community Basket!" : "Check your email to confirm your account, then log in.";
       if (data.session) await loadAccount(data.user);
     } else {
