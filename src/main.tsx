@@ -1,0 +1,23 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { ConvexAuthProvider } from "@convex-dev/auth/react";
+import { ConvexReactClient } from "convex/react";
+import App from "./App";
+import "./index.css";
+
+const convexUrl = import.meta.env.VITE_CONVEX_URL;
+const convex = new ConvexReactClient(convexUrl || "https://example.invalid");
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <ConvexAuthProvider client={convex}>
+      <App />
+    </ConvexAuthProvider>
+  </React.StrictMode>
+);
+
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/community-basket/sw.js").catch(() => undefined);
+  });
+}
