@@ -40,3 +40,5 @@ jobs:
           esac
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+
+# Re-run after the users schema compatibility fix.
