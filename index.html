@@ -5,99 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f7f5ec" />
   <meta name="description" content="Shop from local neighbourhood sellers, combine your favourites in one basket and get them delivered." />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="manifest" href="/community-basket/manifest.webmanifest" />
+  <link rel="icon" href="/community-basket/icon.svg" type="image/svg+xml" />
   <title>Community Basket — Your neighbourhood, in one basket</title>
 </head>
 <body>
-  <div id="app" class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="./" aria-label="Community Basket home">
-        <span class="brand-mark" aria-hidden="true">🥬</span>
-        <span>Community <b>Basket</b></span>
-      </a>
-      <span class="powered">Powered by Waynova Digital</span>
-    </header>
-    <main id="main" tabindex="-1">
-      <section class="welcome-layout" id="welcome-view">
-        <div class="welcome-copy">
-          <div class="eyebrow"><span class="eyebrow-dot"></span> GOOD THINGS GROW LOCALLY</div>
-          <h1>Your neighbourhood,<br /><em>in one basket.</em></h1>
-          <p class="lead">Shop from local sellers. Combine your favourites. Get everything delivered.</p>
-          <div class="welcome-actions">
-            <button class="button button-primary" data-action="signup">Create account <span aria-hidden="true">→</span></button>
-            <button class="button button-secondary" data-action="login">Log in</button>
-          </div>
-          <div class="trust-note"><span aria-hidden="true">✓</span> Local shops · Clear prices · One easy checkout</div>
-        </div>
-        <div class="hero-art" aria-label="Fresh groceries in a natural basket">
-          <div class="sun-disc"></div>
-          <div class="hero-leaf leaf-one">✦</div>
-          <div class="produce-card produce-tomato"><span>🍅</span></div>
-          <div class="produce-card produce-greens"><span>🥬</span></div>
-          <div class="produce-card produce-carrot"><span>🥕</span></div>
-          <div class="woven-basket"><div class="basket-rim"></div><div class="basket-produce">🥬 🍅 🥕 🧅</div></div>
-          <div class="hero-caption"><span class="caption-dot"></span> Fresh finds, close to home</div>
-        </div>
-      </section>
-      <section class="auth-view hidden" id="auth-view" aria-live="polite">
-        <button class="back-link" data-action="welcome">← Back to welcome</button>
-        <div class="auth-card">
-          <div class="auth-icon">🧺</div>
-          <p class="eyebrow">WELCOME TO YOUR NEIGHBOURHOOD MARKET</p>
-          <h2 id="auth-title">Create your account</h2>
-          <p class="auth-subtitle" id="auth-subtitle">A few details and you're ready to explore local shops.</p>
-          <form id="auth-form">
-            <label id="name-field">Your name<input name="fullName" autocomplete="name" placeholder="e.g. Alex Kamau" /></label>
-            <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required /></label>
-            <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required /></label>
-            <label id="role-field">I want to join as
-              <select name="role">
-                <option value="customer">Customer</option>
-                <option value="seller">Seller — apply to open a shop</option>
-                <option value="delivery_partner">Delivery partner — apply to deliver</option>
-              </select>
-            </label>
-            <button class="button button-primary full-width" id="auth-submit" type="submit">Create account <span aria-hidden="true">→</span></button>
-          </form>
-          <p class="auth-switch" id="auth-switch">Already have an account? <button data-action="login">Log in</button></p>
-          <p class="form-message" id="form-message" role="status"></p>
-        </div>
-      </section>
-      <section class="dashboard hidden" id="dashboard-view">
-        <div class="dashboard-heading">
-          <div><p class="eyebrow">YOUR LOCAL MARKETPLACE</p><h2>Good morning<span class="green-period">.</span></h2><p class="muted">Fresh finds from the people around you.</p></div>
-          <button class="avatar-button" data-action="account" aria-label="Account">👤</button>
-        </div>
-        <div class="search-bar"><span aria-hidden="true">⌕</span><input id="product-search" placeholder="Search tomatoes, eggs, greens..." /><button aria-label="Search">Search</button></div>
-        <div class="quick-actions">
-          <button class="quick-action active"><span>⌕</span><b>Find sellers</b></button>
-          <button class="quick-action"><span>🧺</span><b>My basket</b></button>
-          <button class="quick-action"><span>🛵</span><b>Track order</b></button>
-        </div>
-        <div class="section-heading"><div><p class="eyebrow">AROUND YOUR AREA</p><h3>Shops near you</h3></div><button class="text-button">See all →</button></div>
-        <div class="empty-market"><div class="empty-illustration">🏡</div><h3>Your local shops are on their way</h3><p>Once nearby sellers join Community Basket, you'll see their shops and fresh products here.</p></div>
-        <div class="section-heading popular-heading"><div><p class="eyebrow">A LITTLE INSPIRATION</p><h3>Popular essentials</h3></div></div>
-        <div class="essentials-grid">
-          <div class="essential"><span>🍅</span><b>Tomatoes</b><small>Fresh & local</small></div>
-          <div class="essential"><span>🥬</span><b>Leafy greens</b><small>Fresh & local</small></div>
-          <div class="essential"><span>🥚</span><b>Eggs</b><small>Fresh & local</small></div>
-          <div class="essential"><span>🧅</span><b>Onions</b><small>Fresh & local</small></div>
-        </div>
-      </section>
-      <section class="account-panel hidden" id="account-view">
-        <button class="back-link" data-action="dashboard">← Back to shops</button>
-        <div class="auth-card account-card">
-          <div class="auth-icon">👤</div><p class="eyebrow">YOUR ACCOUNT</p><h2 id="account-name">Your profile</h2><p class="muted" id="account-email"></p>
-          <div class="account-status" id="account-status"></div>
-          <button class="button button-secondary full-width" data-action="signout">Log out</button>
-        </div>
-      </section>
-    </main>
-    <footer class="site-footer"><span>© <span id="year"></span> Community Basket</span><span>Powered by Waynova Digital</span></footer>
-    <div class="toast hidden" id="toast" role="status"></div>
-  </div>
-  <script type="module" src="./app.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
