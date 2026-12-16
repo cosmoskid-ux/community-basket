@@ -49,7 +49,7 @@ jobs:
           writeFileSync("/tmp/convex-jwt-private.pem", privateKey);
           writeFileSync("/tmp/convex-jwks.json", JSON.stringify({ keys: [{ use: "sig", ...jwk }] }));
           NODE
-            npx convex env set JWT_PRIVATE_KEY "$(tr '\\n' ' ' < /tmp/convex-jwt-private.pem)"
+            npx convex env set JWT_PRIVATE_KEY -- "$(tr '\n' ' ' < /tmp/convex-jwt-private.pem)"
             npx convex env set JWKS "$(cat /tmp/convex-jwks.json)"
             echo "Convex Auth signing keys created and saved."
           fi
