@@ -1,4 +1,4 @@
-import { internalMutationGeneric as internalMutation } from "convex/server";
+import { internalMutation } from "./_generated/server";
 import { v } from "convex/values";
 
 export const createUser = internalMutation({
@@ -8,6 +8,7 @@ export const createUser = internalMutation({
       profile: v.object({})
     })
   },
+  returns: v.id("users"),
   handler: async (ctx) => {
     return await ctx.db.insert("users", {
       name: "",
