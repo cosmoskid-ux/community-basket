@@ -1,5 +1,10 @@
-const CACHE_NAME = "community-basket-shell-v1";
-const APP_SHELL = ["./", "./index.html", "./styles.css", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = "community-basket-shell-v2";
+const APP_SHELL = [
+  "/community-basket/",
+  "/community-basket/index.html",
+  "/community-basket/manifest.webmanifest",
+  "/community-basket/icon.svg"
+];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
   self.skipWaiting();
@@ -13,7 +18,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
-    if (response.ok) {
+    if (response.ok && url.pathname.startsWith("/community-basket/")) {
       const copy = response.clone();
       caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
     }
