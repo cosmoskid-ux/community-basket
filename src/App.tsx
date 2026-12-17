@@ -52,6 +52,7 @@ export default function App() {
   const [productCategory, setProductCategory] = useState<Category>("Produce");
   const [productPhoto, setProductPhoto] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
+  const [photoUploadDiagnostic, setPhotoUploadDiagnostic] = useState("");
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const navigate = (nextView: View) => {
@@ -133,6 +134,7 @@ export default function App() {
     event.preventDefault();
     setBusy(true);
     setMessage("");
+    setPhotoUploadDiagnostic("");
     try {
       let imageStorageId: string | undefined;
       if (productPhoto) {
@@ -157,8 +159,28 @@ export default function App() {
             headers: { "Content-Type": optimisedPhoto.type || productPhoto.type || "application/octet-stream" },
             body: optimisedPhoto
           });
-        } catch {
-          throw new Error("Photo storage couldn't receive the image. Check your connection and try again.");
+        } catch (error) {
+          const failure = error instanceof Error ? error : new Error(String(error));
+          let uploadHost = "unknown";
+          try { uploadHost = new URL(uploadUrl).host; } catch { /* keep destination private if URL parsing fails */ }
+          const diagnostic = [
+            `Upload request failed: ${failure.name}: ${failure.message || "No browser error message"}`,
+            `Destination host: ${uploadHost}`,
+            `Page origin: ${window.location.origin}`,
+            `Browser online flag: ${navigator.onLine ? "online" : "offline"}`,
+            `Photo payload: ${optimisedPhoto.size} bytes (${optimisedPhoto.type || productPhoto.type || "unknown type"})`
+          ].join(" · ");
+          console.warn("[Community Basket] Photo upload diagnostic", {
+            errorName: failure.name,
+            errorMessage: failure.message,
+            destinationHost: uploadHost,
+            pageOrigin: window.location.origin,
+            browserOnline: navigator.onLine,
+            payloadBytes: optimisedPhoto.size,
+            payloadType: optimisedPhoto.type || productPhoto.type || "unknown"
+          });
+          setPhotoUploadDiagnostic(diagnostic);
+          throw new Error("Photo upload couldn't reach storage. Diagnostic details are shown below the photo picker.");
         }
         if (!upload.ok) {
           throw new Error(`Photo storage rejected the image (error ${upload.status}). Please try a smaller photo.`);
@@ -278,6 +300,7 @@ export default function App() {
                     <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProductPhoto(event.target.files?.[0] ?? null)} />
                   </label>
                   {productPhoto && <div className="photo-selected-row"><span>✓ {productPhoto.name}</span><button type="button" onClick={() => setProductPhoto(null)}>Remove photo</button></div>}
+                  {photoUploadDiagnostic && <p className="form-hint" role="alert">{photoUploadDiagnostic}</p>}
                 </div>
                 <button className="button button-primary full-width" type="submit" disabled={busy || (productPhoto !== null && (!productPhoto.type.startsWith("image/") || productPhoto.size > 20 * 1024 * 1024))}>{busy ? "Publishing…" : "Publish product →"}</button>
                 <p className="form-hint">Your listing will be visible to signed-in Community Basket members.</p>
