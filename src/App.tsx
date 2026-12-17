@@ -76,6 +76,11 @@ export default function App() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, [showListingForm]);
   useEffect(() => {
+    if (!message) return;
+    const timeout = window.setTimeout(() => setMessage(""), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [message]);
+  useEffect(() => {
     if (!productPhoto) { setPhotoPreviewUrl(""); return; }
     const url = URL.createObjectURL(productPhoto);
     setPhotoPreviewUrl(url);
