@@ -12,9 +12,10 @@ const categoryEmoji: Record<string, string> = { Produce: "🥬", "Dairy & eggs":
 
 async function optimiseProductImage(file: File): Promise<Blob> {
   if (!("createImageBitmap" in window)) return file;
+  let bitmap: ImageBitmap | undefined;
   try {
-    const bitmap = await createImageBitmap(file);
-    const maxDimension = 1920;
+    bitmap = await createImageBitmap(file);
+    const maxDimension = 1600;
     const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
@@ -22,18 +23,16 @@ async function optimiseProductImage(file: File): Promise<Blob> {
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext("2d");
-    if (!context) {
-      bitmap.close();
-      return file;
-    }
+    if (!context) return file;
     context.drawImage(bitmap, 0, 0, width, height);
-    bitmap.close();
     const optimised = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/webp", 0.82)
+      canvas.toBlob(resolve, "image/webp", 0.76)
     );
-    return optimised && optimised.size < file.size ? optimised : file;
+    return optimised ?? file;
   } catch {
     return file;
+  } finally {
+    bitmap?.close();
   }
 }
 
@@ -137,11 +136,40 @@ export default function App() {
     try {
       let imageStorageId: string | undefined;
       if (productPhoto) {
-        const optimisedPhoto = await optimiseProductImage(productPhoto);
-        const uploadUrl = await generateUploadUrl({});
-        const upload = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": optimisedPhoto.type || productPhoto.type }, body: optimisedPhoto });
-        if (!upload.ok) throw new Error("The photo upload failed. Please try again.");
-        const result = await upload.json();
+        let optimisedPhoto: Blob;
+        try {
+          optimisedPhoto = await optimiseProductImage(productPhoto);
+        } catch {
+          throw new Error("We couldn't prepare that photo. Please choose another image.");
+        }
+
+        let uploadUrl: string;
+        try {
+          uploadUrl = await generateUploadUrl({});
+        } catch {
+          throw new Error("Couldn't connect to photo storage. Your listing details are safe—please try again.");
+        }
+
+        let upload: Response;
+        try {
+          upload = await fetch(uploadUrl, {
+            method: "POST",
+            headers: { "Content-Type": optimisedPhoto.type || productPhoto.type || "application/octet-stream" },
+            body: optimisedPhoto
+          });
+        } catch {
+          throw new Error("Photo storage couldn't receive the image. Check your connection and try again.");
+        }
+        if (!upload.ok) {
+          throw new Error(`Photo storage rejected the image (error ${upload.status}). Please try a smaller photo.`);
+        }
+        let result: { storageId?: string };
+        try {
+          result = await upload.json();
+        } catch {
+          throw new Error("Photo storage returned an invalid response. Please try again.");
+        }
+        if (!result.storageId) throw new Error("Photo storage didn't confirm the upload. Please try again.");
         imageStorageId = result.storageId;
       }
       await createProduct({ title: productTitle.trim(), description: productDescription.trim(), priceKsh: Number(productPrice), category: productCategory, ...(imageStorageId ? { imageStorageId: imageStorageId as any } : {}) });
