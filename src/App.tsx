@@ -283,37 +283,16 @@ export default function App() {
               <div><p className="eyebrow">{view === "explore" ? "DISCOVER YOUR COMMUNITY" : "YOUR LOCAL MARKETPLACE"}</p><h2>{view === "explore" ? "Explore local finds" : <>Good things grow<span className="green-period">.</span></>}</h2><p className="muted">Fresh finds from the people around you.</p></div>
               <button className="avatar-button" onClick={() => navigate("account")} aria-label="Account">👤</button>
             </div>
-            <div className="market-tools">
+            {view === "explore" && <div className="market-tools">
               <div className="search-bar"><span aria-hidden="true">⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tomatoes, eggs, greens..." aria-label="Search products" /><button type="button" onClick={() => setActiveCategory("All")}>Search</button></div>
-              <button className="button button-primary add-listing-button" onClick={() => setShowListingForm((open) => !open)}>{showListingForm ? "Close form" : "+ Add a product"}</button>
-            </div>
-            {showListingForm && (
-              <form className="listing-form" onSubmit={submitProduct}>
-                <div className="listing-form-heading"><div><p className="eyebrow">SELL LOCALLY</p><h3>Add a product</h3></div><span>🧺</span></div>
-                <label>Product name<input value={productTitle} onChange={(event) => setProductTitle(event.target.value)} placeholder="e.g. Fresh tomatoes" minLength={2} maxLength={70} required /></label>
-                <div className="form-two-columns">
-                  <label>Price (KSh)<input type="number" inputMode="decimal" min="1" max="10000000" step="1" value={productPrice} onChange={(event) => setProductPrice(event.target.value)} placeholder="e.g. 120" required /></label>
-                  <label>Category<select value={productCategory} onChange={(event) => setProductCategory(event.target.value as Category)}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
-                </div>
-                <label>Description <span className="optional-label">Optional</span><textarea value={productDescription} ref={descriptionRef} onChange={(event) => { setProductDescription(event.target.value); event.target.style.height = "78px"; event.target.style.height = `${Math.min(event.target.scrollHeight, 240)}px`; }} placeholder="Tell buyers a little about this product…" maxLength={500} rows={1} /></label>
-                <div className="photo-field">
-                  <div className="photo-field-heading"><span>Product photo</span><span className="optional-label">Optional · JPG, PNG or WebP, up to 20 MB</span></div>
-                  <label className={productPhoto ? "photo-preview has-photo" : "photo-preview"}>
-                    {photoPreviewUrl ? <img src={photoPreviewUrl} alt="Selected product preview" /> : <span className="gallery-prompt"><span className="gallery-icon" aria-hidden="true">▧</span><b>Tap to upload image</b><small>Choose a photo from your gallery</small></span>}
-                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProductPhoto(event.target.files?.[0] ?? null)} />
-                  </label>
-                  {productPhoto && <div className="photo-selected-row"><span>✓ {productPhoto.name}</span><button type="button" onClick={() => setProductPhoto(null)}>Remove photo</button></div>}
-                  {photoUploadDiagnostic && <p className="form-hint" role="alert">{photoUploadDiagnostic}</p>}
-                </div>
-                <button className="button button-primary full-width" type="submit" disabled={busy || (productPhoto !== null && (!productPhoto.type.startsWith("image/") || productPhoto.size > 20 * 1024 * 1024))}>{busy ? "Publishing…" : "Publish product →"}</button>
-                <p className="form-hint">Your listing will be visible to signed-in Community Basket members.</p>
-              </form>
-            )}
-            <div className="quick-actions">
-              <button className="quick-action active" onClick={() => { setSearch(""); setActiveCategory("All"); }}><span>⌕</span><b>Find products</b></button>
-              <button className="quick-action" onClick={() => setShowListingForm(true)}><span>🧺</span><b>Sell a product</b></button>
-              <button className="quick-action" onClick={() => navigate("account")}><span>👤</span><b>My account</b></button>
-            </div>
+            </div>}
+
+            {view === "dashboard" && <div className="home-welcome-panel">
+              <div><span className="home-panel-icon">🧺</span><p className="eyebrow">A MARKET THAT STARTS NEAR YOU</p><h3>What do you need today?</h3><p className="muted">Browse fresh finds from local sellers, then collect everything in your basket.</p></div>
+              <button className="button button-primary" onClick={() => navigate("explore")}>Explore products →</button>
+            </div>}
+
+            {view === "explore" && <>
             <div className="section-heading"><div><p className="eyebrow">AROUND YOUR AREA</p><h3>Community listings</h3></div><span className="listing-count">{products?.length ?? 0} products</span></div>
             <div className="category-filters">
               {["All", ...categories].map((category) => <button key={category} className={activeCategory === category ? "category-chip selected" : "category-chip"} onClick={() => setActiveCategory(category)}>{category === "All" ? "Everything" : category}</button>)}
@@ -337,6 +316,12 @@ export default function App() {
               ) : (
                 <div className="empty-market"><div className="empty-illustration">🧺</div><h3>{search || activeCategory !== "All" ? "No matching products yet" : "Your marketplace is ready"}</h3><p>{search || activeCategory !== "All" ? "Try another search or category." : "Be among the first to add a product to your community marketplace."}</p><button className="text-button" onClick={() => setShowListingForm(true)}>Add the first product →</button></div>
               )}
+            </>}
+            {view === "dashboard" && <div className="home-recent-section">
+              <div className="section-heading"><div><p className="eyebrow">FRESH FROM YOUR COMMUNITY</p><h3>Recently listed</h3></div><button className="text-button" onClick={() => navigate("explore")}>See all →</button></div>
+              {products === undefined ? <div className="empty-market">Loading local finds…</div> : products.length ? <div className="product-grid">{products.slice(0,4).map((product: any) => <article className="product-card" key={product._id}><div className="product-image">{product.imageUrl ? <img src={product.imageUrl} alt={product.title}/> : <span>{categoryEmoji[product.category] ?? "🧺"}</span>}</div><div className="product-card-content"><span className="product-category">{product.category}</span><h4>{product.title}</h4><div className="product-card-bottom"><strong>KSh {product.priceKsh.toLocaleString("en-KE")}</strong><small>by {product.sellerName}</small></div><button className="add-basket-button" onClick={() => addToBasket(product._id)}>＋ Add to basket</button></div></article>)}</div> : <div className="empty-market"><div className="empty-illustration">🧺</div><h3>Your marketplace is ready</h3><p>Local products will appear here as sellers add them.</p><button className="text-button" onClick={() => navigate("explore")}>Explore marketplace →</button></div>}
+            </div>}
+            {view === "dashboard" && <>
             <div className="section-heading popular-heading"><div><p className="eyebrow">A LITTLE INSPIRATION</p><h3>Popular essentials</h3></div></div>
             <div className="essentials-grid">
               <div className="essential"><span>🍅</span><b>Tomatoes</b><small>Fresh & local</small></div>
@@ -344,6 +329,7 @@ export default function App() {
               <div className="essential"><span>🥚</span><b>Eggs</b><small>Fresh & local</small></div>
               <div className="essential"><span>🧅</span><b>Onions</b><small>Fresh & local</small></div>
             </div>
+            </>}
           </section>
         )}
 
@@ -361,10 +347,32 @@ export default function App() {
         {view === "seller" && (
           <section className="dashboard simple-page">
             <button className="back-link" onClick={() => navigate("account")}>← Back to profile</button><p className="eyebrow">SELLER SPACE</p><h2 className="page-title">Seller dashboard<span className="green-period">.</span></h2><p className="muted">Manage the products you've listed on Community Basket.</p>
+            {showListingForm && (
+              <form className="listing-form" onSubmit={submitProduct}>
+                <div className="listing-form-heading"><div><p className="eyebrow">SELL LOCALLY</p><h3>Add a product</h3></div><span>🧺</span></div>
+                <label>Product name<input value={productTitle} onChange={(event) => setProductTitle(event.target.value)} placeholder="e.g. Fresh tomatoes" minLength={2} maxLength={70} required /></label>
+                <div className="form-two-columns">
+                  <label>Price (KSh)<input type="number" inputMode="decimal" min="1" max="10000000" step="1" value={productPrice} onChange={(event) => setProductPrice(event.target.value)} placeholder="e.g. 120" required /></label>
+                  <label>Category<select value={productCategory} onChange={(event) => setProductCategory(event.target.value as Category)}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
+                </div>
+                <label>Description <span className="optional-label">Optional</span><textarea value={productDescription} ref={descriptionRef} onChange={(event) => { setProductDescription(event.target.value); event.target.style.height = "78px"; event.target.style.height = `${Math.min(event.target.scrollHeight, 240)}px`; }} placeholder="Tell buyers a little about this product…" maxLength={500} rows={1} /></label>
+                <div className="photo-field">
+                  <div className="photo-field-heading"><span>Product photo</span><span className="optional-label">Optional · JPG, PNG or WebP, up to 20 MB</span></div>
+                  <label className={productPhoto ? "photo-preview has-photo" : "photo-preview"}>
+                    {photoPreviewUrl ? <img src={photoPreviewUrl} alt="Selected product preview" /> : <span className="gallery-prompt"><span className="gallery-icon" aria-hidden="true">▧</span><b>Tap to upload image</b><small>Choose a photo from your gallery</small></span>}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProductPhoto(event.target.files?.[0] ?? null)} />
+                  </label>
+                  {productPhoto && <div className="photo-selected-row"><span>✓ {productPhoto.name}</span><button type="button" onClick={() => setProductPhoto(null)}>Remove photo</button></div>}
+                  {photoUploadDiagnostic && <p className="form-hint" role="alert">{photoUploadDiagnostic}</p>}
+                </div>
+                <button className="button button-primary full-width" type="submit" disabled={busy || (productPhoto !== null && (!productPhoto.type.startsWith("image/") || productPhoto.size > 20 * 1024 * 1024))}>{busy ? "Publishing…" : "Publish product →"}</button>
+                <p className="form-hint">Your listing will be visible to signed-in Community Basket members.</p>
+              </form>
+            )}
             <div className="seller-summary"><div><span>My listed products</span><b>{products?.filter((p: any) => p.sellerId === account?.subject).length ?? 0}</b></div><div><span>Your marketplace</span><b>Local community</b></div></div>
-            <button className="button button-primary" onClick={() => { setShowListingForm(true); navigate("dashboard"); }}>＋ Add a product</button>
+            <button className="button button-primary" onClick={() => setShowListingForm((open) => !open)}>{showListingForm ? "Close form" : "＋ Add a product"}</button>
             <div className="section-heading"><div><p className="eyebrow">YOUR SHOP</p><h3>My products</h3></div></div>
-            {products === undefined ? <div className="empty-market">Loading your products…</div> : products.filter((p: any) => p.sellerId === account?.subject).length ? <div className="product-grid">{products.filter((p: any) => p.sellerId === account?.subject).map((product: any) => <article className="product-card" key={product._id}><div className="product-image">{product.imageUrl ? <img src={product.imageUrl} alt={product.title}/> : <span>{categoryEmoji[product.category] ?? "🧺"}</span>}</div><div className="product-card-content"><span className="product-category">{product.category}</span><h4>{product.title}</h4><div className="product-card-bottom"><strong>KSh {product.priceKsh.toLocaleString("en-KE")}</strong></div><button className="remove-listing" onClick={() => removeProduct(product._id)}>Remove listing</button></div></article>)}</div> : <div className="empty-market"><div className="empty-illustration">🧺</div><h3>Your shop is ready to grow</h3><p>Your products will appear here after you publish them.</p><button className="text-button" onClick={() => { setShowListingForm(true); navigate("dashboard"); }}>List your first product →</button></div>}
+            {products === undefined ? <div className="empty-market">Loading your products…</div> : products.filter((p: any) => p.sellerId === account?.subject).length ? <div className="product-grid">{products.filter((p: any) => p.sellerId === account?.subject).map((product: any) => <article className="product-card" key={product._id}><div className="product-image">{product.imageUrl ? <img src={product.imageUrl} alt={product.title}/> : <span>{categoryEmoji[product.category] ?? "🧺"}</span>}</div><div className="product-card-content"><span className="product-category">{product.category}</span><h4>{product.title}</h4><div className="product-card-bottom"><strong>KSh {product.priceKsh.toLocaleString("en-KE")}</strong></div><button className="remove-listing" onClick={() => removeProduct(product._id)}>Remove listing</button></div></article>)}</div> : <div className="empty-market"><div className="empty-illustration">🧺</div><h3>Your shop is ready to grow</h3><p>Your products will appear here after you publish them.</p><button className="text-button" onClick={() => setShowListingForm(true)}>List your first product →</button></div>}
           </section>
         )}
         {view === "account" && (
