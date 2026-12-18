@@ -146,7 +146,7 @@ export default function App() {
         }
 
         const convexCloudUrl = import.meta.env.VITE_CONVEX_URL || "https://rightful-iguana-640.eu-west-1.convex.cloud";
-        const uploadHost = new URL(convexCloudUrl).hostname.replace(/\\.convex\\.cloud$/, ".convex.site");
+        const uploadHost = new URL(convexCloudUrl).hostname.replace(/\.convex\.cloud$/, ".convex.site");
         const uploadUrl = `https://${uploadHost}/uploadProductImage`;
         if (!uploadToken) throw new Error("Your sign-in session needs refreshing. Please sign out and sign in again.");
 
