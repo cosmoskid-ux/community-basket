@@ -4,7 +4,7 @@ import { useAuthActions, useAuthToken } from "@convex-dev/auth/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 
-type View = "welcome" | "auth" | "dashboard" | "account";
+type View = "welcome" | "auth" | "dashboard" | "explore" | "basket" | "orders" | "account" | "seller";
 type AuthMode = "signUp" | "signIn";
 type Category = "Produce" | "Dairy & eggs" | "Pantry" | "Household" | "Other";
 const categories: Category[] = ["Produce", "Dairy & eggs", "Pantry", "Household", "Other"];
@@ -55,6 +55,10 @@ export default function App() {
   const [photoUploadDiagnostic, setPhotoUploadDiagnostic] = useState("");
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
+  const [basketItems, setBasketItems] = useState<Record<string, number>>({});
+  const basketCount = Object.values(basketItems).reduce((sum, quantity) => sum + quantity, 0);
+  const addToBasket = (id: string) => setBasketItems((items) => ({ ...items, [id]: (items[id] ?? 0) + 1 }));
+  const changeBasketQuantity = (id: string, quantity: number) => setBasketItems((items) => { const next = { ...items }; if (quantity <= 0) delete next[id]; else next[id] = quantity; return next; });
   const navigate = (nextView: View) => {
     if (nextView === view) return;
     viewStack.current.push(view);
@@ -273,10 +277,10 @@ export default function App() {
           </section>
         )}
 
-        {view === "dashboard" && (
+        {(view === "dashboard" || view === "explore") && (
           <section className="dashboard">
             <div className="dashboard-heading">
-              <div><p className="eyebrow">YOUR LOCAL MARKETPLACE</p><h2>Good things grow<span className="green-period">.</span></h2><p className="muted">Fresh finds from the people around you.</p></div>
+              <div><p className="eyebrow">{view === "explore" ? "DISCOVER YOUR COMMUNITY" : "YOUR LOCAL MARKETPLACE"}</p><h2>{view === "explore" ? "Explore local finds" : <>Good things grow<span className="green-period">.</span></>}</h2><p className="muted">Fresh finds from the people around you.</p></div>
               <button className="avatar-button" onClick={() => navigate("account")} aria-label="Account">👤</button>
             </div>
             <div className="market-tools">
@@ -324,6 +328,7 @@ export default function App() {
                         <span className="product-category">{product.category}</span><h4>{product.title}</h4>
                         {product.description && <p>{product.description}</p>}
                         <div className="product-card-bottom"><strong>KSh {product.priceKsh.toLocaleString("en-KE")}</strong><small>by {product.sellerName}</small></div>
+                        <button className="add-basket-button" onClick={() => addToBasket(product._id)}>＋ Add to basket</button>
                         {account?.subject === product.sellerId && <button className="remove-listing" onClick={() => removeProduct(product._id)}>Remove listing</button>}
                       </div>
                     </article>
@@ -342,13 +347,34 @@ export default function App() {
           </section>
         )}
 
+
+        {view === "basket" && (
+          <section className="dashboard simple-page">
+            <p className="eyebrow">YOUR SHOPPING</p><h2 className="page-title">Your basket<span className="green-period">.</span></h2>
+            <p className="muted">Products you've added while browsing this session.</p>
+            {products === undefined ? <div className="empty-market">Loading your basket…</div> : Object.entries(basketItems).length === 0 ? <div className="empty-market"><div className="empty-illustration">🧺</div><h3>Your basket is waiting</h3><p>Explore local products and tap “Add to basket” to collect your favourites.</p><button className="text-button" onClick={() => navigate("explore")}>Explore products →</button></div> : <div className="basket-list">{Object.entries(basketItems).map(([id, quantity]) => { const product = products.find((item: any) => item._id === id); if (!product) return null; return <article className="basket-row" key={id}><div className="basket-item-image">{product.imageUrl ? <img src={product.imageUrl} alt="" /> : categoryEmoji[product.category] ?? "🧺"}</div><div className="basket-item-info"><b>{product.title}</b><small>KSh {product.priceKsh.toLocaleString("en-KE")} · {product.sellerName}</small><div className="quantity-controls"><button onClick={() => changeBasketQuantity(id, quantity - 1)}>−</button><span>{quantity}</span><button onClick={() => changeBasketQuantity(id, quantity + 1)}>＋</button></div></div><strong>KSh {(product.priceKsh * quantity).toLocaleString("en-KE")}</strong></article>; })}<div className="basket-total"><span>Estimated total</span><b>KSh {Object.entries(basketItems).reduce((sum,[id,q])=>{const p=products.find((item:any)=>item._id===id);return sum+(p?p.priceKsh*q:0)},0).toLocaleString("en-KE")}</b></div><p className="form-hint">Checkout and order placement will be added in a later update.</p></div>}
+          </section>
+        )}
+        {view === "orders" && (
+          <section className="dashboard simple-page"><p className="eyebrow">PURCHASES</p><h2 className="page-title">Your orders<span className="green-period">.</span></h2><div className="empty-market"><div className="empty-illustration">📦</div><h3>Order history is coming next</h3><p>Once checkout is available, your active and previous orders will appear here.</p><button className="text-button" onClick={() => navigate("explore")}>Continue exploring →</button></div></section>
+        )}
+        {view === "seller" && (
+          <section className="dashboard simple-page">
+            <button className="back-link" onClick={() => navigate("account")}>← Back to profile</button><p className="eyebrow">SELLER SPACE</p><h2 className="page-title">Seller dashboard<span className="green-period">.</span></h2><p className="muted">Manage the products you've listed on Community Basket.</p>
+            <div className="seller-summary"><div><span>My listed products</span><b>{products?.filter((p: any) => p.sellerId === account?.subject).length ?? 0}</b></div><div><span>Your marketplace</span><b>Local community</b></div></div>
+            <button className="button button-primary" onClick={() => { setShowListingForm(true); navigate("dashboard"); }}>＋ Add a product</button>
+            <div className="section-heading"><div><p className="eyebrow">YOUR SHOP</p><h3>My products</h3></div></div>
+            {products === undefined ? <div className="empty-market">Loading your products…</div> : products.filter((p: any) => p.sellerId === account?.subject).length ? <div className="product-grid">{products.filter((p: any) => p.sellerId === account?.subject).map((product: any) => <article className="product-card" key={product._id}><div className="product-image">{product.imageUrl ? <img src={product.imageUrl} alt={product.title}/> : <span>{categoryEmoji[product.category] ?? "🧺"}</span>}</div><div className="product-card-content"><span className="product-category">{product.category}</span><h4>{product.title}</h4><div className="product-card-bottom"><strong>KSh {product.priceKsh.toLocaleString("en-KE")}</strong></div><button className="remove-listing" onClick={() => removeProduct(product._id)}>Remove listing</button></div></article>)}</div> : <div className="empty-market"><div className="empty-illustration">🧺</div><h3>Your shop is ready to grow</h3><p>Your products will appear here after you publish them.</p><button className="text-button" onClick={() => { setShowListingForm(true); navigate("dashboard"); }}>List your first product →</button></div>}
+          </section>
+        )}
         {view === "account" && (
           <section className="account-panel">
             <div className="auth-card account-card">
               <button className="back-link" onClick={() => navigate("dashboard")}>← Back to shops</button>
               <div className="auth-icon">👤</div><p className="eyebrow">YOUR ACCOUNT</p><h2>{account?.name || "Your Community Basket account"}</h2>
               <p className="muted">{account?.email || "Your sign-in is securely managed by Convex."}</p>
-              <div className="account-status">Seller and delivery partner access requires verification.</div>
+              <div className="account-status">Your marketplace tools and personal settings live here.</div>
+              <button className="button button-primary full-width" onClick={() => navigate("seller")}>🧺 Open Seller Dashboard</button>
               <button className="button button-secondary full-width" onClick={logOut}>Log out</button>
             </div>
           </section>
@@ -356,6 +382,14 @@ export default function App() {
         {isLoading && <p className="muted auth-loading">Connecting securely…</p>}
       </main>
 
+
+      {isAuthenticated && !isLoading && !["welcome","auth"].includes(view) && <nav className="navigation-dock" aria-label="Main navigation">
+        <button className={view === "dashboard" ? "dock-item active" : "dock-item"} onClick={() => navigate("dashboard")}><span>⌂</span><small>Home</small></button>
+        <button className={view === "explore" ? "dock-item active" : "dock-item"} onClick={() => navigate("explore")}><span>⌕</span><small>Explore</small></button>
+        <button className={view === "basket" ? "dock-item active" : "dock-item"} onClick={() => navigate("basket")}><span className="dock-icon-wrap">🧺{basketCount > 0 && <i>{basketCount}</i>}</span><small>Basket</small></button>
+        <button className={view === "orders" ? "dock-item active" : "dock-item"} onClick={() => navigate("orders")}><span>▤</span><small>Orders</small></button>
+        <button className={["account","seller"].includes(view) ? "dock-item active" : "dock-item"} onClick={() => navigate("account")}><span>♙</span><small>Profile</small></button>
+      </nav>}
       <footer className="site-footer"><span>© {new Date().getFullYear()} Community Basket</span><span>Powered by Waynova Digital</span></footer>
       {message && view !== "auth" && <div className="toast" role="status">{message}</div>}
     </div>
