@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { useAuthActions } from "@convex-dev/auth/react";
+import { useAuthActions, useAuthToken } from "@convex-dev/auth/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 
@@ -93,7 +93,7 @@ export default function App() {
   const products = useQuery(api.marketplace.listProducts, isAuthenticated ? {} : "skip");
   const account = useQuery(api.marketplace.currentAccount, isAuthenticated ? {} : "skip");
   const createProduct = useMutation(api.marketplace.createProduct);
-  const generateUploadUrl = useMutation(api.marketplace.generateProductUploadUrl);
+  const uploadToken = useAuthToken();
   const deleteProduct = useMutation(api.marketplace.deleteProduct);
   const visibleProducts = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -145,24 +145,23 @@ export default function App() {
           throw new Error("We couldn't prepare that photo. Please choose another image.");
         }
 
-        let uploadUrl: string;
-        try {
-          uploadUrl = await generateUploadUrl({});
-        } catch {
-          throw new Error("Couldn't connect to photo storage. Your listing details are safe—please try again.");
-        }
+        const convexCloudUrl = import.meta.env.VITE_CONVEX_URL || "https://rightful-iguana-640.eu-west-1.convex.cloud";
+        const uploadHost = new URL(convexCloudUrl).hostname.replace(/\\.convex\\.cloud$/, ".convex.site");
+        const uploadUrl = `https://${uploadHost}/uploadProductImage`;
+        if (!uploadToken) throw new Error("Your sign-in session needs refreshing. Please sign out and sign in again.");
 
         let upload: Response;
         try {
           upload = await fetch(uploadUrl, {
             method: "POST",
-            headers: { "Content-Type": optimisedPhoto.type || productPhoto.type || "application/octet-stream" },
+            headers: {
+              "Authorization": `Bearer ${uploadToken}`,
+              "Content-Type": optimisedPhoto.type || productPhoto.type || "application/octet-stream"
+            },
             body: optimisedPhoto
           });
         } catch (error) {
           const failure = error instanceof Error ? error : new Error(String(error));
-          let uploadHost = "unknown";
-          try { uploadHost = new URL(uploadUrl).host; } catch { /* keep destination private if URL parsing fails */ }
           const diagnostic = [
             `Upload request failed: ${failure.name}: ${failure.message || "No browser error message"}`,
             `Destination host: ${uploadHost}`,
